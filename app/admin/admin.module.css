@@ -3936,3 +3936,136 @@
 .instagramSelectedProduct>div,.instagramGeneratedLink{min-width:0}.instagramSelectedProduct>div{display:grid;gap:3px}.instagramSelectedProduct span,.instagramGeneratedLink span{color:#d4af37;font-size:10px;font-weight:950;letter-spacing:.08em;text-transform:uppercase}.instagramSelectedProduct strong,.instagramGeneratedLink strong{overflow-wrap:anywhere;color:#f7f1e4;font-size:13px}.instagramSelectedProduct small,.instagramGeneratedLink small{overflow-wrap:anywhere;color:#8e8a82;font-size:10px}.instagramSelectedProduct button{flex:0 0 auto;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#111;color:#f7f1e4;padding:8px 10px;font-weight:850;cursor:pointer}
 .instagramGeneratedLink{display:grid;justify-content:stretch;gap:5px}
 @media(max-width:640px){.instagramSelectedProduct{align-items:flex-start;flex-direction:column}.instagramSelectedProduct button{width:100%}}
+
+
+/* FAST CASH - UX ADMIN V1 */
+
+.shell :is(
+    button,
+    a[href],
+    select,
+    summary,
+    [role="button"],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="submit"],
+    input[type="button"]
+):not(:disabled):not([aria-disabled="true"]) {
+    cursor: pointer;
+}
+
+.shell :is(
+    button,
+    a[href],
+    [role="button"],
+    input[type="submit"],
+    input[type="button"]
+) {
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease,
+        box-shadow 150ms ease,
+        filter 150ms ease,
+        scale 150ms ease;
+}
+
+@media (hover: hover) {
+    .shell :is(
+        button,
+        [role="button"],
+        input[type="submit"],
+        input[type="button"]
+    ):not(:disabled):not([aria-disabled="true"]):hover {
+        filter: brightness(1.07);
+    }
+}
+
+.shell :is(
+    button,
+    [role="button"],
+    input[type="submit"],
+    input[type="button"]
+):not(:disabled):not([aria-disabled="true"]):active {
+    scale: 0.98;
+}
+
+.shell :is(
+    button,
+    a[href],
+    select,
+    summary,
+    input,
+    textarea,
+    [role="button"]
+):focus-visible {
+    outline: 2px solid #b88a22;
+    outline-offset: 3px;
+}
+
+.shell :is(
+    button,
+    input,
+    select,
+    textarea
+):disabled,
+.shell [aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shell :is(
+        button,
+        a[href],
+        [role="button"],
+        input
+    ) {
+        transition: none;
+    }
+
+    .shell :is(
+        button,
+        [role="button"],
+        input
+    ):active {
+        scale: none;
+    }
+}
+
+
+/* FAST CASH - UX ADMIN V2 */
+
+.pendingSubmitContent {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+}
+
+.pendingSubmitSpinner {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: pendingSubmitSpin 700ms linear infinite;
+}
+
+.shell button[aria-busy="true"] {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+@keyframes pendingSubmitSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pendingSubmitSpinner {
+        animation: none;
+    }
+}

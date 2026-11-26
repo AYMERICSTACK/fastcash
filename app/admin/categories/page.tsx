@@ -1,3 +1,4 @@
+import PendingSubmitButton from "../PendingSubmitButton";
 import { invalidateCategoryCache } from "@/lib/cache-invalidation";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -153,9 +154,7 @@ export default async function AdminCategoriesPage({
               <span>Slug SEO optionnel</span>
               <input name="slug" placeholder="Laissez vide pour générer automatiquement" />
             </label>
-            <button className={styles.button} type="submit">
-              Créer la catégorie
-            </button>
+            <PendingSubmitButton className={styles.button} pendingLabel="Création en cours…">Créer la catégorie</PendingSubmitButton>
           </form>
           <p className={styles.formNote}>
             La catégorie sera immédiatement disponible dans l’admin, le menu boutique, les pages catégories et le sitemap.

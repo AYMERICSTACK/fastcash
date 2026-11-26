@@ -1,3 +1,4 @@
+import PendingSubmitButton from "../../PendingSubmitButton";
 import { invalidateCatalogCache } from "@/lib/cache-invalidation";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -333,9 +334,7 @@ export default async function NewProductPage() {
             </label>
 
             <div className={styles.actions}>
-              <button className={styles.button} type="submit">
-                Créer le produit
-              </button>
+              <PendingSubmitButton className={styles.button} pendingLabel="Création en cours…">Créer le produit</PendingSubmitButton>
               <Link href="/admin/products" className={styles.buttonSecondary}>
                 Annuler
               </Link>

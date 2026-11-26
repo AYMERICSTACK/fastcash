@@ -468,7 +468,7 @@ export default async function ProductDetailPage({
               className={styles.button}
               message="Enregistrer les modifications ? Vérifiez la catégorie, le prix, le stock et la visibilité avant de confirmer."
               tone="default"
-              pendingLabel="Enregistrement…"
+              pendingLabel="Enregistrement en cours…"
             >
               Enregistrer les modifications
             </ConfirmSubmitButton>

@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { useAdminConfirm } from "./AdminProviders";
+import styles from "./admin.module.css";
 
 function splitMessage(message: string) {
   const [title, ...rest] = message.split("?");
@@ -10,7 +12,7 @@ function splitMessage(message: string) {
 
   return {
     title: cleanTitle ? `${cleanTitle} ?` : "Confirmer cette action ?",
-    description: description || "Cette action peut modifier les données FAST CASH.",
+    description: description || "Cette action peut modifier les donn\u00e9es FAST CASH.",
   };
 }
 
@@ -19,7 +21,7 @@ export default function ConfirmSubmitButton({
   message,
   className,
   tone = "danger",
-  pendingLabel = "Traitement en cours…",
+  pendingLabel = "Traitement en cours\u2026",
 }: {
   children: React.ReactNode;
   message: string;
@@ -28,32 +30,57 @@ export default function ConfirmSubmitButton({
   pendingLabel?: string;
 }) {
   const confirm = useAdminConfirm();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { pending } = useFormStatus();
+  const [confirming, setConfirming] = useState(false);
+  const confirmationLock = useRef(false);
 
   return (
     <button
       className={className}
       type="button"
-      disabled={isSubmitting}
+      disabled={pending || confirming}
+      aria-busy={pending}
       onClick={async (event) => {
         const form = event.currentTarget.form;
-        if (!form || isSubmitting) return;
 
-        const { title, description } = splitMessage(message);
-        const confirmed = await confirm({
-          title,
-          description,
-          tone,
-          confirmLabel: typeof children === "string" ? children : "Confirmer",
-        });
+        if (!form || pending || confirmationLock.current) return;
+        if (!form.reportValidity()) return;
 
-        if (!confirmed) return;
+        confirmationLock.current = true;
+        setConfirming(true);
 
-        setIsSubmitting(true);
-        form.requestSubmit();
+        try {
+          const { title, description } = splitMessage(message);
+
+          const confirmed = await confirm({
+            title,
+            description,
+            tone,
+            confirmLabel: typeof children === "string"
+              ? children
+              : "Confirmer",
+          });
+
+          if (confirmed) {
+            form.requestSubmit();
+          }
+        } finally {
+          confirmationLock.current = false;
+          setConfirming(false);
+        }
       }}
     >
-      {isSubmitting ? pendingLabel : children}
+      <span className={styles.pendingSubmitContent}>
+        {pending && (
+          <span
+            className={styles.pendingSubmitSpinner}
+            aria-hidden="true"
+          />
+        )}
+        <span aria-live="polite">
+          {pending ? pendingLabel : children}
+        </span>
+      </span>
     </button>
   );
 }

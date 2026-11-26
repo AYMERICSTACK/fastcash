@@ -1,3 +1,4 @@
+import PendingSubmitButton from "../../PendingSubmitButton";
 import { invalidateCategoryCache } from "@/lib/cache-invalidation";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
@@ -217,9 +218,7 @@ export default async function AdminCategoryDetailPage({
               effectiveImage={effectiveCategoryImage}
               categoryName={category.name}
             />
-            <button className={styles.button} type="submit">
-              Enregistrer les modifications
-            </button>
+            <PendingSubmitButton className={styles.button} pendingLabel="Enregistrement en cours…">Enregistrer les modifications</PendingSubmitButton>
           </form>
         </div>
 
