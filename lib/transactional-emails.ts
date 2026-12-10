@@ -29,6 +29,9 @@ export type ContactRequestEmailPayload = {
 };
 
 type EmailLayoutOptions = {
+  contactEmailOverride?: string;
+  siteUrlOverride?: string;
+  hideLogo?: boolean;
   preheader: string;
   eyebrow: string;
   title: string;
@@ -100,10 +103,10 @@ function infoCard(label: string, value: string, dark = false) {
   `;
 }
 
-function baseEmailLayout({ preheader, eyebrow, title, intro, content, cta }: EmailLayoutOptions) {
-  const siteUrl = getSiteUrl();
-  const logoUrl = getLogoUrl();
-  const contactEmail = getContactEmail();
+function baseEmailLayout({ preheader, eyebrow, title, intro, content, cta, contactEmailOverride, siteUrlOverride, hideLogo }: EmailLayoutOptions) {
+  const siteUrl = siteUrlOverride ?? getSiteUrl();
+  const logoUrl = hideLogo ? "" : getLogoUrl();
+  const contactEmail = contactEmailOverride ?? getContactEmail();
   const logo = logoUrl
     ? `<img src="${escapeHtml(logoUrl)}" width="64" height="64" alt="FAST CASH Genève" style="display:block;width:64px;height:64px;margin:0 auto 12px;border:0;outline:none;text-decoration:none;object-fit:contain;" />`
     : "";
@@ -547,3 +550,37 @@ export function negotiatedOfferEmail({name,productName,price,link,isCounter}:{na
  return baseEmailLayout({preheader:isCounter?"FAST CASH vous propose un nouveau prix.":"Votre offre a été acceptée.",eyebrow:isCounter?"Contre-offre privée":"Offre acceptée",title:isCounter?"Une proposition FAST CASH vous attend":"Votre offre est acceptée",intro:`Bonjour ${name}, ${isCounter?"FAST CASH vous propose":"votre offre est validée au prix de"} ${formatMoney(price,"CHF")} pour ${productName}.`,content:`<div style="padding:18px;border-radius:16px;background:#fff8df;border:1px solid #d4af37;color:#444;font-size:14px;line-height:1.75;">Ce lien est personnel, sécurisé et limité dans le temps. Le prix public du produit reste inchangé : votre tarif négocié est appliqué uniquement via ce lien.</div>`,cta:{label:`Acheter à ${formatMoney(price,"CHF")}`,href:link}});
 }
 export function offerRefusedEmail({name,productName}:{name:string;productName:string}){return baseEmailLayout({preheader:"Mise à jour de votre offre FAST CASH.",eyebrow:"Votre offre",title:"Merci pour votre proposition",intro:`Bonjour ${name}, après étude, nous ne pouvons pas accepter votre proposition pour ${productName}.`,content:`<div style="padding:18px;border-radius:16px;background:#fbfaf7;border:1px solid #eee;color:#555;font-size:14px;line-height:1.75;">Le produit reste disponible au tarif affiché sur le site, sous réserve du stock boutique.</div>`});}
+
+export function googleReviewInvitationEmail(
+  name: string | null,
+  reviewUrl: string,
+  unsubscribeUrl: string | null
+) {
+  return baseEmailLayout({
+    contactEmailOverride: "info@fastcash-ge.com",
+    siteUrlOverride: "https://www.fastcash-geneve.ch",
+    hideLogo: true,
+    preheader: "Votre exp\u00e9rience compte pour FAST CASH Gen\u00e8ve",
+    eyebrow: "Votre avis compte",
+    title: "Merci pour votre confiance !",
+    intro: name ? `Bonjour ${name},` : "Bonjour,",
+    content: `
+      <div style="font-size:15px;line-height:1.75;color:#444;">
+        <p>Toute l&apos;&eacute;quipe FAST CASH Gen&egrave;ve vous remercie pour votre achat et votre confiance.</p>
+        <p>Votre exp&eacute;rience compte pour nous. Nous serions ravis de conna&icirc;tre votre avis sur Google.</p>
+        <p>Qu&apos;il soit positif ou n&eacute;gatif, votre retour nous aide &agrave; am&eacute;liorer nos services.</p>
+        <p style="font-size:13px;color:#666;">Votre avis est enti&egrave;rement facultatif.</p>
+        <p>Au plaisir de vous retrouver,<br />
+          <strong>L&apos;&eacute;quipe FAST CASH Gen&egrave;ve</strong>
+        </p>
+        ${unsubscribeUrl
+          ? `<p style="font-size:12px;color:#666;border-top:1px solid #e8e2d5;padding-top:16px;">
+              <a style="color:#666;text-decoration:underline;" href="${escapeHtml(unsubscribeUrl)}">Ne plus recevoir ces invitations</a>
+            </p>`
+          : `<p style="font-size:12px;color:#777;">Message de test : aucun d&eacute;sabonnement r&eacute;el.</p>`
+        }
+      </div>
+    `,
+    cta: { label: "Partager mon avis sur Google", href: reviewUrl },
+  });
+}

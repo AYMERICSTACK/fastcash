@@ -16,6 +16,7 @@ import {
 import { heylightFetch, getHeyLightApplicationStatus } from "@/lib/heylight";
 import { getStripeClient } from "@/lib/stripe";
 import { invalidateCatalogCache } from "@/lib/cache-invalidation";
+import { scheduleReview } from "@/lib/review-automation";
 
 function isStripeStockBlocked(
   payment:
@@ -789,10 +790,28 @@ export async function PATCH(
         create: { orderId: id, trackingNo, carrier, status: shipmentStatus },
       });
 
+
       return updatedOrder;
     });
 
     let emailWarning: string | undefined;
+
+    // Review scheduling must never roll back an order update.
+    if (
+      status === "DELIVERED" &&
+      existing.status !== "DELIVERED" &&
+      body.reviewConsent === true
+    ) {
+      try {
+        await prisma.$transaction(async (tx) => {
+          await scheduleReview(tx, id, existing.customerId);
+        });
+      } catch {
+        console.error("[Google Reviews] Scheduling failed");
+        emailWarning =
+          "Commande enregistree, mais invitation Google non programmee.";
+      }
+    }
     const emailableStatuses = new Set([
       "PREPARING",
       "DELIVERED",
@@ -829,8 +848,10 @@ export async function PATCH(
         });
       } catch (emailError) {
         console.error("FAST CASH order status email failed", emailError);
-        emailWarning =
-          "Statut enregistré, mais l'email client n'a pas pu être envoyé.";
+        emailWarning = [
+          emailWarning,
+          "Statut enregistr\u00e9, mais l'email client n'a pas pu \u00eatre envoy\u00e9.",
+        ].filter(Boolean).join(" ");
       }
     }
 

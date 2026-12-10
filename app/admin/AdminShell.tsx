@@ -18,6 +18,7 @@ const navItems = [
   ["Factures", "/pilotage/factures"],
   ["Coupons", "/pilotage/coupons"],
   ["Avis clients", "/pilotage/avis"],
+  ["Invitations Google", "/admin/google-reviews"],
   ["Campagnes email", "/pilotage/marketing"],
   ["Instagram", "/pilotage/marketing/studio"],
   ["Migration Prestashop", "/pilotage/migration-prestashop"],

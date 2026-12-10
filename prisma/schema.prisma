@@ -364,3 +364,29 @@ model EmailCampaignRecipient {
   @@unique([campaignId, subscriberId])
   @@index([campaignId, status])
 }
+
+model ReviewAutomationSetting {
+  id          String  @id
+  enabled     Boolean @default(false)
+  delayHours  Int     @default(24)
+  reviewUrl   String
+}
+
+model ReviewInvitation {
+  orderId     String   @id
+  customerId  String
+  token       String   @unique
+  dueAt       DateTime
+  status      String   @default("PENDING")
+  sentAt      DateTime?
+  claimedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([status, dueAt])
+  @@index([customerId])
+}
+
+model ReviewOptOut {
+  customerId String   @id
+  createdAt  DateTime @default(now())
+}

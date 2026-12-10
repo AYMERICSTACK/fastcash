@@ -49,6 +49,7 @@ export function OrderWorkflowForm({
   const [isSaving, setIsSaving] = useState(false);
   const [isMarkingReady, setIsMarkingReady] = useState(false);
   const [isMarkingShipped, setIsMarkingShipped] = useState(false);
+  const [reviewConsent, setReviewConsent] = useState(false);
   const [message, setMessage] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -60,7 +61,7 @@ export function OrderWorkflowForm({
       const response = await fetch(`/api/admin/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, shipmentStatus, trackingNo, carrier }),
+        body: JSON.stringify({ status, shipmentStatus, trackingNo, carrier, reviewConsent }),
       });
       const result = (await response.json()) as { error?: string; emailWarning?: string };
 
@@ -69,6 +70,7 @@ export function OrderWorkflowForm({
         return;
       }
 
+      setReviewConsent(false);
       setMessage(result.emailWarning || "Commande mise à jour.");
       router.refresh();
     } finally {
@@ -184,7 +186,10 @@ export function OrderWorkflowForm({
         <div className={styles.formGrid}>
           <label className={styles.field}>
             <span>Statut commande</span>
-            <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select value={status} onChange={(event) => {
+              setReviewConsent(false);
+              setStatus(event.target.value);
+            }}>
               {orderStatuses.filter((item) => allowedStatuses.includes(item.value)).map((item) => (
                 <option key={item.value} value={item.value}>{item.label}</option>
               ))}
@@ -211,6 +216,9 @@ export function OrderWorkflowForm({
           </label>
         </div>
 
+        {status === "DELIVERED" && currentStatus !== "DELIVERED" ? (
+          <label><input type="checkbox" checked={reviewConsent} onChange={(event) => setReviewConsent(event.target.checked)} /> Le client a accepté de recevoir une invitation à donner son avis Google.</label>
+        ) : null}
         <p className={styles.formNote}>Les statuts proposés respectent l’ordre opérationnel de la commande. Les actions retrait et expédition restent disponibles au-dessus.</p>
 
         <div className={styles.formActions}>
