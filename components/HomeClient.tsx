@@ -59,6 +59,16 @@ function sortHomeCategories(categories: PublicCategory[]) {
   });
 }
 
+/* FAST CASH - HOMEPAGE LAYOUT */
+
+type HomeLayout = "classic" | "catalog";
+
+const HOME_LAYOUT: HomeLayout = "catalog";
+
+function getHomeLayout(): HomeLayout {
+  return HOME_LAYOUT;
+}
+
 export default function HomeClient({
   featured,
   categories,
@@ -73,8 +83,9 @@ export default function HomeClient({
   const meta = locale === "en" ? categoryCardMetaEn : categoryCardMeta;
   const visibleCategories = sortHomeCategories(categories).slice(0, 12);
 
-  return (
-    <main>
+  const layout = getHomeLayout();
+
+  const heroSection = (
       <section className="home-hero-luxury home-hero-general">
         <div className="container home-hero-grid">
           <div className="home-hero-copy">
@@ -106,12 +117,14 @@ export default function HomeClient({
               width={1200}
               height={700}
               className="hero-luxury-image"
-              priority
+              priority={layout === "classic"}
             />
           </div>
         </div>
       </section>
+  );
 
+  const categoriesSection = (
       <section className="section section-soft luxury-categories-section">
         <div className="container">
           <div className="section-heading section-heading-row">
@@ -136,7 +149,9 @@ export default function HomeClient({
           </div>
         </div>
       </section>
+  );
 
+  const productsSection = (
       <section className="section">
         <div className="container">
           <div className="section-heading section-heading-row">
@@ -152,6 +167,23 @@ export default function HomeClient({
           </div>
         </div>
       </section>
+  );
+
+  return (
+    <main className={"home-layout-" + layout}>
+      {layout === "catalog" ? (
+        <>
+          {productsSection}
+          {categoriesSection}
+          {heroSection}
+        </>
+      ) : (
+        <>
+          {heroSection}
+          {categoriesSection}
+          {productsSection}
+        </>
+      )}
 
       <FastCashBlock />
       <GoogleReviews data={googleReviews} />

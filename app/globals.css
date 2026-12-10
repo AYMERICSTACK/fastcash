@@ -2247,15 +2247,15 @@ select {
   filter: saturate(1.02) contrast(1.08) brightness(0.88) !important;
 }
 
-.home-hero-general + .luxury-categories-section {
+:is(.home-hero-general + .luxury-categories-section, .home-layout-catalog > .luxury-categories-section) {
   background: #050505 !important;
   color: #fff !important;
   border-top: 1px solid rgba(212, 175, 55, 0.24) !important;
   border-bottom: 1px solid rgba(212, 175, 55, 0.24) !important;
 }
 
-.home-hero-general + .luxury-categories-section .title-lg,
-.home-hero-general + .luxury-categories-section .catalog-note {
+:is(.home-hero-general + .luxury-categories-section, .home-layout-catalog > .luxury-categories-section) .title-lg,
+:is(.home-hero-general + .luxury-categories-section, .home-layout-catalog > .luxury-categories-section) .catalog-note {
   color: #fff !important;
 }
 
