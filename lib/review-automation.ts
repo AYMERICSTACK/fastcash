@@ -12,8 +12,10 @@ export const validReviewUrl = (value: string) => {
   } catch { return false; }
 };
 
-export async function scheduleReview(tx: Prisma.TransactionClient, orderId: string, customerId: string) {
+export async function scheduleReview(tx: Prisma.TransactionClient, orderId: string, customerId: string, consentAdminId: string) {
   if (!reviewModuleReady() || process.env.REVIEW_AUTOMATION_LIVE !== "true") return;
+
+  if (!consentAdminId?.trim()) return;
 
   const order = await tx.order.findUnique({
     where: { id: orderId },
@@ -34,7 +36,16 @@ export async function scheduleReview(tx: Prisma.TransactionClient, orderId: stri
   if (await tx.reviewOptOut.findUnique({ where: { customerId } })) return;
   await tx.reviewInvitation.upsert({
     where: { orderId }, update: {},
-    create: { orderId, customerId, token: randomBytes(32).toString("hex"), dueAt: new Date(Date.now() + settings.delayHours * 3600000) },
+    create: {
+      orderId,
+      customerId,
+      token: randomBytes(32).toString("hex"),
+      dueAt: new Date(Date.now() + settings.delayHours * 3600000),
+      consentAt: new Date(),
+      consentAdminId,
+      consentSource: "ADMIN_CONFIRMED",
+      consentVersion: 1,
+    },
   });
 }
 
@@ -78,6 +89,20 @@ export async function processReviewInvitations() {
         await prisma.reviewInvitation.update({ where: { orderId: invitation.orderId }, data: { status: "SKIPPED" } });
         continue;
       }
+      // Never send an invitation without recorded consent.
+      if (
+        !invitation.consentAt ||
+        !invitation.consentAdminId?.trim() ||
+        invitation.consentSource !== "ADMIN_CONFIRMED" ||
+        invitation.consentVersion !== 1
+      ) {
+        await prisma.reviewInvitation.update({
+          where: { orderId: invitation.orderId },
+          data: { status: "SKIPPED" },
+        });
+        continue;
+      }
+
       await sendReviewEmail(order.customer.email, order.customer.firstName, current.reviewUrl, invitation.token);
       await prisma.reviewInvitation.update({ where: { orderId: invitation.orderId }, data: { status: "SENT", sentAt: new Date() } });
       processed++;

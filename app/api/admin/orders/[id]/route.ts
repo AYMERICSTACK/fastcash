@@ -53,8 +53,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  let reviewAdminSession: Awaited<ReturnType<typeof requireAdminSession>>;
   try {
-    await requireAdminSession();
+    reviewAdminSession = await requireAdminSession();
   } catch {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
@@ -804,7 +805,7 @@ export async function PATCH(
     ) {
       try {
         await prisma.$transaction(async (tx) => {
-          await scheduleReview(tx, id, existing.customerId);
+          await scheduleReview(tx, id, existing.customerId, reviewAdminSession.userId);
         });
       } catch {
         console.error("[Google Reviews] Scheduling failed");

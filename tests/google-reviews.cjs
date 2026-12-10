@@ -4,7 +4,7 @@ const vm = require("node:vm");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 
-const root = process.argv[2];
+const root = path.resolve(process.argv[2] || ".");
 const ts = require(path.join(root, "node_modules", "typescript"));
 
 const URL_GOOGLE =
@@ -81,7 +81,7 @@ function fixture() {
     order: {
       async findUnique({ where }) {
         state.databaseCalls++;
-        return where.id === order.id ? order : null;
+        return !state.orderDeleted && where.id === order.id ? order : null;
       },
     },
 
@@ -224,9 +224,9 @@ function fixture() {
     "@/lib/review-automation": engine,
   });
 
-  async function schedule() {
+  async function schedule(adminId = "admin-test-1") {
     await engine.scheduleReview(
-      prisma, order.id, order.customerId
+      prisma, order.id, order.customerId, adminId
     );
   }
 
@@ -449,6 +449,90 @@ async function main() {
     assert.equal(response.status, 200);
     assert.equal(f.requests.length, 1);
     assert.equal(f.invitation().status, "SENT");
+  });
+
+  await test("Consent records authenticated admin ID", async f => {
+    await f.schedule("admin-test-42");
+    assert.equal(f.invitation().consentAdminId, "admin-test-42");
+  });
+
+  await test("Empty admin ID blocks scheduling", async f => {
+    await f.schedule("");
+    assert.equal(f.invitations.size, 0);
+    assert.equal(f.state.databaseCalls, 0);
+  });
+
+  await test("Blank admin ID blocks scheduling", async f => {
+    await f.schedule("   ");
+    assert.equal(f.invitations.size, 0);
+  });
+
+  await test("Null admin ID blocks scheduling", async f => {
+    await f.schedule(null);
+    assert.equal(f.invitations.size, 0);
+  });
+
+  await test("Consent timestamp recorded by server", async f => {
+    await f.schedule();
+    assert.equal(f.invitation().consentAt.getTime(), NOW);
+  });
+
+  await test("Consent source and version recorded", async f => {
+    await f.schedule();
+    assert.equal(f.invitation().consentSource, "ADMIN_CONFIRMED");
+    assert.equal(f.invitation().consentVersion, 1);
+  });
+
+  await test("Duplicate preserves original consent", async f => {
+    await f.schedule("admin-original");
+    const timestamp = f.invitation().consentAt.getTime();
+    await f.schedule("admin-second");
+    assert.equal(f.invitations.size, 1);
+    assert.equal(f.invitation().consentAdminId, "admin-original");
+    assert.equal(f.invitation().consentAt.getTime(), timestamp);
+  });
+
+  await test("Legacy invitation without consent blocked", async f => {
+    await f.makeDue();
+    delete f.invitation().consentAt;
+    delete f.invitation().consentAdminId;
+    delete f.invitation().consentSource;
+    delete f.invitation().consentVersion;
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
+  });
+
+  await test("Missing consent admin blocks sending", async f => {
+    await f.makeDue();
+    f.invitation().consentAdminId = null;
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
+  });
+
+  await test("Invalid consent source blocks sending", async f => {
+    await f.makeDue();
+    f.invitation().consentSource = "UNKNOWN";
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
+  });
+
+  await test("Unsupported consent version blocks sending", async f => {
+    await f.makeDue();
+    f.invitation().consentVersion = 999;
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
+  });
+
+  await test("Deleted order blocks sending", async f => {
+    await f.makeDue();
+    f.state.orderDeleted = true;
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
   });
 
   console.log("\n=== TEST SUMMARY ===");

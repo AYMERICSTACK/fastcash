@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test:reviews": "node tests/google-reviews.cjs .",
+    "test:reviews": "node tests/google-reviews.cjs . && node tests/google-reviews-unsubscribe.cjs .",
     "dev": "next dev",
     "build": "next build",
     "postinstall": "prisma generate",
