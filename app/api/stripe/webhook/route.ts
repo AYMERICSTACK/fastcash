@@ -284,6 +284,14 @@ async function persistStripeOrder({
           total,
           currency: currency.toUpperCase(),
           status: blocked ? "PENDING" : "PREPARING",
+          reviewCheckoutConsentAt:
+            session.metadata?.review_consent === "1" && customerEmail
+              ? new Date(session.created * 1000)
+              : null,
+          reviewCheckoutConsentVersion:
+            ["0", "1"].includes(session.metadata?.review_consent || "")
+              ? 1
+              : null,
           items: {
             create: orderItems,
           },

@@ -801,7 +801,17 @@ export async function PATCH(
     if (
       status === "DELIVERED" &&
       existing.status !== "DELIVERED" &&
-      body.reviewConsent === true
+      (
+        (
+          existing.reviewCheckoutConsentAt &&
+          existing.reviewCheckoutConsentVersion === 1
+        ) ||
+        (
+          existing.reviewCheckoutConsentVersion == null &&
+          !existing.reviewCheckoutConsentAt &&
+          body.reviewConsent === true
+        )
+      )
     ) {
       try {
         await prisma.$transaction(async (tx) => {

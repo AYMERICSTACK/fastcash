@@ -180,6 +180,7 @@ export async function POST(req: Request) {
       metadata: {
         order_reference: orderReference,
         source: "fastcash-next-embedded",
+        review_consent: body.reviewConsent === true ? "1" : body.reviewConsent === false ? "0" : "legacy",
         currency,
         shipping_method: shippingMethod,
         shipping_label: shippingMethod === "pickup" ? "Retrait boutique FAST CASH Genève" : settings.defaultCarrier,

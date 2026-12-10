@@ -535,6 +535,71 @@ async function main() {
     assert.equal(f.invitation().status, "SKIPPED");
   });
 
+  await test("Checkout acceptance schedules invitation", async f => {
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.order.reviewCheckoutConsentVersion = 1;
+    await f.schedule();
+    assert.equal(f.invitation().consentSource, "CHECKOUT");
+  });
+
+  await test("Checkout timestamp preserved", async f => {
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.order.reviewCheckoutConsentVersion = 1;
+    await f.schedule();
+    assert.equal(f.invitation().consentAt.getTime(), NOW - HOUR);
+  });
+
+  await test("Checkout refusal blocks admin scheduling", async f => {
+    f.order.reviewCheckoutConsentAt = null;
+    f.order.reviewCheckoutConsentVersion = 1;
+    await f.schedule();
+    assert.equal(f.invitations.size, 0);
+  });
+
+  await test("Unsupported checkout version blocked", async f => {
+    f.order.reviewCheckoutConsentAt = new Date(NOW);
+    f.order.reviewCheckoutConsentVersion = 999;
+    await f.schedule();
+    assert.equal(f.invitations.size, 0);
+  });
+
+  await test("Checkout acceptance allows simulated sending", async f => {
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.order.reviewCheckoutConsentVersion = 1;
+    await f.makeDue();
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 1);
+    assert.equal(f.invitation().status, "SENT");
+  });
+
+  await test("Checkout refusal before sending blocks email", async f => {
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.order.reviewCheckoutConsentVersion = 1;
+    await f.makeDue();
+    f.order.reviewCheckoutConsentAt = null;
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
+  });
+
+  await test("Checkout source without order consent blocked", async f => {
+    await f.makeDue();
+    f.invitation().consentSource = "CHECKOUT";
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
+  });
+
+  await test("Checkout consent timestamp mismatch blocked", async f => {
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.order.reviewCheckoutConsentVersion = 1;
+    await f.makeDue();
+    f.order.reviewCheckoutConsentAt = new Date(NOW);
+    await f.engine.processReviewInvitations();
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.invitation().status, "SKIPPED");
+  });
+
   console.log("\n=== TEST SUMMARY ===");
   console.log("PASSED: " + passed);
   console.log("FAILED: " + failed);

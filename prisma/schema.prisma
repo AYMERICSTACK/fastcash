@@ -160,6 +160,8 @@ model ProductMedia {
 }
 
 model Order {
+  reviewCheckoutConsentAt DateTime?
+  reviewCheckoutConsentVersion Int?
   id          String      @id @default(cuid())
   orderNumber String      @unique
   customerId  String

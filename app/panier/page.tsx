@@ -17,6 +17,7 @@ function CartPageContent() {
   const { dict, locale } = useI18n();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
+  const [reviewConsent, setReviewConsent] = useState(false);
   const [error, setError] = useState("");
   const [paymentCardEnabled, setPaymentCardEnabled] = useState(true);
   const [heylightEnabled, setHeylightEnabled] = useState(false);
@@ -190,6 +191,7 @@ function CartPageContent() {
           shippingMethod,
           couponCode: couponDiscount > 0 ? couponCode : "",
           checkoutAttemptId: attemptId,
+          reviewConsent,
           customer: paymentMethod === "heylight" ? heylightCustomer : undefined,
         }),
       });
@@ -500,6 +502,24 @@ function CartPageContent() {
                     : "Aucun mode de réception n'est actuellement disponible."}
                 </div>
               ) : null}
+
+              <label style={{ display: "flex", alignItems: "flex-start", gap: 10, margin: "16px 0", fontSize: 13, lineHeight: 1.5 }}>
+                <input
+                  type="checkbox"
+                  checked={reviewConsent}
+                  disabled={loading || Boolean(stripeClientSecret)}
+                  onChange={(event) => {
+                    setReviewConsent(event.target.checked);
+                    setCheckoutAttemptId("");
+                  }}
+                  style={{ marginTop: 4, accentColor: "#c5a059" }}
+                />
+                <span>
+                  {locale === "en"
+                    ? "I agree to receive one email inviting me to leave an honest Google review after receiving my order (optional)."
+                    : "J'accepte de recevoir un email m'invitant a donner mon avis sur Google après réception de ma commande (facultatif)."}
+                </span>
+              </label>
 
               <button
                 className="btn btn-gold premium-checkout-btn"
