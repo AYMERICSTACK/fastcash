@@ -15,6 +15,12 @@ export const validReviewUrl = (value: string) => {
 // Version 2 records notice and no objection, NOT affirmative consent.
 const optOutModeLive = () => process.env.REVIEW_OPT_OUT_MODE_LIVE === "true";
 
+function eligiblePayment(payment: { provider: string; status: string; refundedAmount?: number | null; providerData?: unknown } | null | undefined) {
+  if (!payment || payment.provider.toLowerCase() !== "stripe" || payment.status.toLowerCase() !== "paid" || (payment.refundedAmount ?? 0) > 0) return false;
+  const flags = payment.providerData as Record<string, unknown> | null | undefined;
+  return flags?.stockConflict !== true && flags?.stockDebited !== false;
+}
+
 export async function scheduleReview(tx: Prisma.TransactionClient, orderId: string, customerId: string, consentAdminId: string) {
   if (!reviewModuleReady() || process.env.REVIEW_AUTOMATION_LIVE !== "true") return;
 
@@ -30,8 +36,8 @@ export async function scheduleReview(tx: Prisma.TransactionClient, orderId: stri
     order.status !== "DELIVERED" ||
     order.customerId !== customerId ||
     !order.customer.email || order.customer.email.endsWith(".local") ||
-    /refund|cancel/i.test(order.payment?.status || "") ||
-    (order.payment?.refundedAmount ?? 0) > 0
+    !eligiblePayment(order.payment) ||
+    !order.reviewCheckoutConsentAt || ![1, 2].includes(order.reviewCheckoutConsentVersion ?? 0)
   ) return;
 
   // A recorded checkout refusal cannot be overridden by an admin.
@@ -108,7 +114,7 @@ export async function processReviewInvitations() {
         await prisma.reviewInvitation.update({ where: { orderId: invitation.orderId }, data: { status: "PENDING", claimedAt: null } });
         break;
       }
-      if (!order || order.status !== "DELIVERED" || order.customerId !== invitation.customerId || optOut || !order.customer.email || order.customer.email.endsWith(".local") || /refund|cancel/i.test(order.payment?.status || "") || (order.payment?.refundedAmount ?? 0) > 0) {
+      if (!order || order.status !== "DELIVERED" || order.customerId !== invitation.customerId || optOut || !order.customer.email || order.customer.email.endsWith(".local") || !eligiblePayment(order.payment)) {
         await prisma.reviewInvitation.update({ where: { orderId: invitation.orderId }, data: { status: "SKIPPED" } });
         continue;
       }
@@ -121,8 +127,6 @@ export async function processReviewInvitations() {
           order.reviewCheckoutConsentAt.getTime() === invitation.consentAt.getTime()
         : !!invitation.consentAt && !!invitation.consentAdminId?.trim() &&
           invitation.consentVersion === 1 && (
-            (invitation.consentSource === "ADMIN_CONFIRMED" &&
-              order.reviewCheckoutConsentVersion == null && !order.reviewCheckoutConsentAt) ||
             (invitation.consentSource === "CHECKOUT" && order.reviewCheckoutConsentVersion === 1 &&
               !!order.reviewCheckoutConsentAt && order.reviewCheckoutConsentAt.getTime() === invitation.consentAt.getTime())
           );

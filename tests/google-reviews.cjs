@@ -40,7 +40,10 @@ function fixture() {
       email: "customer@example.invalid",
       firstName: "Test",
     },
+    reviewCheckoutConsentAt: new Date(NOW),
+    reviewCheckoutConsentVersion: 1,
     payment: {
+      provider: "Stripe",
       status: "PAID",
       refundedAmount: 0,
     },
@@ -479,7 +482,7 @@ async function main() {
 
   await test("Consent source and version recorded", async f => {
     await f.schedule();
-    assert.equal(f.invitation().consentSource, "ADMIN_CONFIRMED");
+    assert.equal(f.invitation().consentSource, "CHECKOUT");
     assert.equal(f.invitation().consentVersion, 1);
   });
 
@@ -584,7 +587,7 @@ async function main() {
 
   await test("Checkout source without order consent blocked", async f => {
     await f.makeDue();
-    f.invitation().consentSource = "CHECKOUT";
+    f.order.reviewCheckoutConsentAt = null;
     await f.engine.processReviewInvitations();
     assert.equal(f.requests.length, 0);
     assert.equal(f.invitation().status, "SKIPPED");
@@ -642,6 +645,24 @@ async function main() {
     f.env.REVIEW_OPT_OUT_MODE_LIVE = "true"; f.order.customer.email = "fake@stripe.fastcash.local"; await f.schedule(); assert.equal(f.invitations.size, 0);
   });
 
+  for (const status of ["failed", "pending", "disputed", "refunded"]) {
+    await test("Payment blocked: " + status, async f => {
+      f.order.payment.status = status; await f.schedule(); assert.equal(f.invitations.size, 0);
+    });
+    await test("Payment changed before send: " + status, async f => {
+      await f.makeDue(); f.order.payment.status = status; await f.engine.processReviewInvitations(); assert.equal(f.requests.length, 0);
+    });
+  }
+  await test("Missing checkout preference blocked", async f => {
+    delete f.order.reviewCheckoutConsentAt; delete f.order.reviewCheckoutConsentVersion;
+    await f.schedule(); assert.equal(f.invitations.size, 0);
+  });
+  await test("Stock conflict blocked", async f => {
+    f.order.payment.providerData = { stockConflict: true }; await f.schedule(); assert.equal(f.invitations.size, 0);
+  });
+  await test("HeyLight blocked", async f => {
+    f.order.payment.provider = "HeyLight"; await f.schedule(); assert.equal(f.invitations.size, 0);
+  });
   console.log("\n=== TEST SUMMARY ===");
   console.log("PASSED: " + passed);
   console.log("FAILED: " + failed);

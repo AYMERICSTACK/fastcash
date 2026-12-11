@@ -1,5 +1,5 @@
 export function getTrackingUrl(carrier?: string | null, trackingNo?: string | null) {
-  if (!trackingNo) return null;
+  if (!trackingNo?.trim()) return null;
 
   const code = encodeURIComponent(trackingNo.trim());
   const normalized = (carrier || "").toLowerCase();

@@ -160,7 +160,7 @@ export function OrderWorkflowForm({
           <div>
             <span className={styles.readyPickupKicker}>Expédition</span>
             <strong>Le colis a-t-il été remis au transporteur ?</strong>
-            <p>Renseignez le transporteur et le suivi, puis informez automatiquement le client.</p>
+            <p>Renseignez le transporteur, puis informez le client. Le numéro de suivi est facultatif et peut être ajouté ultérieurement.</p>
             {shippedAt ? (
               <small>Expédiée le {new Date(shippedAt).toLocaleString("fr-CH")}{shippedEmailSentAt ? " · Email envoyé" : " · Email à renvoyer"}</small>
             ) : null}
@@ -169,7 +169,7 @@ export function OrderWorkflowForm({
             type="button"
             className={styles.readyPickupButton}
             onClick={markAsShipped}
-            disabled={isMarkingShipped || Boolean(shippedEmailSentAt) || !carrier.trim() || !trackingNo.trim()}
+            disabled={isMarkingShipped || isSaving || Boolean(shippedEmailSentAt) || !carrier.trim() || !["PREPARING", "SHIPPED"].includes(currentStatus)}
           >
             {shippedEmailSentAt
               ? "Client déjà informé"
@@ -209,7 +209,7 @@ export function OrderWorkflowForm({
           </label>
 
           <label className={styles.field}>
-            <span>Numéro de suivi</span>
+            <span>Numéro de suivi (facultatif)</span>
             <input value={trackingNo} onChange={(event) => setTrackingNo(event.target.value)} placeholder="Ex : FASTCASH-POST-001" />
           </label>
         </div>
@@ -217,7 +217,7 @@ export function OrderWorkflowForm({
         <p className={styles.formNote}>Les statuts proposés respectent l’ordre opérationnel de la commande. Les actions retrait et expédition restent disponibles au-dessus.</p>
 
         <div className={styles.formActions}>
-          <button type="submit" className={styles.actionBtn} disabled={isSaving}>
+          <button type="submit" className={styles.actionBtn} disabled={isSaving || isMarkingShipped}>
             {isSaving ? "Enregistrement..." : "Enregistrer"}
           </button>
           {message ? <span className={styles.formMessage}>{message}</span> : null}

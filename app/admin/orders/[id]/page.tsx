@@ -1,4 +1,5 @@
 import Link from "next/link";
+import OrderProductPhoto from "./OrderProductPhoto";
 import { notFound } from "next/navigation";
 import AdminShell from "../../AdminShell";
 import styles from "../../admin.module.css";
@@ -23,7 +24,18 @@ export default async function Page({
     where: { id },
     include: {
       customer: { include: { addresses: true } },
-      items: true,
+      items: {
+        include: {
+          product: {
+            select: {
+              id: true,
+              image: true,
+              reference: true,
+              prestashopId: true,
+            },
+          },
+        },
+      },
       payment: true,
       shipment: true,
       invoice: true,
@@ -206,7 +218,43 @@ export default async function Page({
           <tbody>
             {order.items.map((item) => (
               <tr key={item.id}>
-                <td>{item.name}</td>
+                <td>
+  <div className={styles.productCell}>
+    {item.product?.image ? (
+      <OrderProductPhoto
+        src={item.product.image}
+        name={item.name}
+      />
+    ) : (
+      <span className={styles.thumb} />
+    )}
+    <span className={styles.stacked}>
+      {item.product ? (
+        <Link
+          href={`/pilotage/produits/${item.product.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Ouvrir la fiche produit dans un nouvel onglet"
+          className={styles.tableAction}
+        >
+          {item.name}
+        </Link>
+      ) : (
+        <strong>{item.name}</strong>
+      )}
+      <span
+        style={{
+          color: "#e8d9ad",
+          fontSize: 14,
+          fontWeight: 700,
+          marginTop: 4,
+        }}
+      >
+        Réf. : {item.product?.reference || item.product?.prestashopId || "—"}
+      </span>
+    </span>
+  </div>
+</td>
                 <td>{item.quantity}</td>
                 <td>{formatAdminPrice(item.price, currency)}</td>
                 <td>{formatAdminPrice(item.price * item.quantity, currency)}</td>

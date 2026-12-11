@@ -435,10 +435,12 @@ export async function sendTransactionalEmail({
   to,
   subject,
   html,
+  idempotencyKey,
 }: {
   to: string;
   subject: string;
   html: string;
+  idempotencyKey?: string;
 }) {
   const apiKey = process.env.RESEND_API_KEY;
   const from =
@@ -446,16 +448,19 @@ export async function sendTransactionalEmail({
     process.env.RESEND_FROM_EMAIL ||
     "FAST CASH Genève <onboarding@resend.dev>";
 
-  if (!apiKey) {
+  if (!apiKey?.trim()) {
+    if (idempotencyKey) throw new Error("Configuration Resend manquante");
     console.warn("[resend] RESEND_API_KEY manquant, email non envoyé.");
     return;
   }
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(15000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from,
@@ -528,10 +533,10 @@ export function customerOrderShippedEmail({
       ${infoCard("Référence commande", reference, true)}
       <div style="margin-top:20px;padding:20px;border-radius:18px;background:#fbfaf7;border:1px solid rgba(212,175,55,.28);color:#555;font-size:14px;line-height:1.75;">
         <strong style="display:block;margin-bottom:8px;color:#111;font-size:16px;">${escapeHtml(carrier)}</strong>
-        Numéro de suivi : <strong style="color:#111;">${escapeHtml(trackingNo)}</strong>
+        ${trackingNo.trim() ? `Numéro de suivi : <strong style="color:#111;">${escapeHtml(trackingNo)}</strong>` : "Le numéro de suivi n'est pas encore disponible."}
       </div>
       <div style="margin-top:18px;padding:18px;border-radius:16px;background:#fff;border:1px solid #eee;color:#555;font-size:14px;line-height:1.7;">
-        Le suivi peut nécessiter quelques heures avant d'être visible sur le site du transporteur.
+        ${trackingNo.trim() ? "Le suivi peut nécessiter quelques heures avant d'être visible sur le site du transporteur." : "Vous pourrez consulter les informations de livraison dans votre espace client."}
       </div>
     `,
     cta: trackingUrl

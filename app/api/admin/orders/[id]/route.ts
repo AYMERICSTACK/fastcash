@@ -549,11 +549,18 @@ export async function PATCH(
         body.trackingNo ?? existing.shipment?.trackingNo ?? "",
       ).trim();
 
-      if (!carrier || !trackingNo) {
+      if (!canTransitionOrder(existing.status, "SHIPPED")) {
+        return NextResponse.json(
+          { error: "Cette commande ne peut pas être expédiée depuis son statut actuel." },
+          { status: 409 },
+        );
+      }
+
+      if (!carrier || isPickupCarrier(carrier)) {
         return NextResponse.json(
           {
             error:
-              "Renseignez le transporteur et le numéro de suivi avant l'expédition.",
+              "Renseignez un transporteur valide avant l'expédition.",
           },
           { status: 400 },
         );
@@ -570,21 +577,40 @@ export async function PATCH(
         );
       }
 
+      if (alreadySent) return NextResponse.json({ success: true, alreadySent: true, message: "Client deja informe. Utilisez Enregistrer pour modifier le suivi." });
+      if (existing.shipment?.shippedAt && Date.now() - existing.shipment.shippedAt.getTime() >= 23 * 3600000) {
+        return NextResponse.json({ error: "Envoi ancien ou incertain : verifier Resend avant toute nouvelle notification." }, { status: 409 });
+      }
       const shippedAt = existing.shipment?.shippedAt ?? new Date();
-      await prisma.$transaction(async (tx) => {
-        await tx.order.update({ where: { id }, data: { status: "SHIPPED" } });
+      const changed = await prisma.$transaction(async (tx) => {
+        const claim = await tx.order.updateMany({
+          where: {
+            id,
+            status: existing.status,
+            updatedAt: existing.updatedAt,
+          },
+          data: {
+            status: "SHIPPED",
+            updatedAt: new Date(
+              Math.max(Date.now(), existing.updatedAt.getTime() + 1)
+            ),
+          },
+        });
+        if (!claim.count) return false;
         await tx.shipment.upsert({
           where: { orderId: id },
-          update: { carrier, trackingNo, status: "SHIPPED", shippedAt },
+          update: { carrier, trackingNo: trackingNo || null, status: "SHIPPED", shippedAt },
           create: {
             orderId: id,
             carrier,
-            trackingNo,
+            trackingNo: trackingNo || null,
             status: "SHIPPED",
             shippedAt,
           },
         });
+        return true;
       });
+      if (!changed) return NextResponse.json({ error: "Commande modifiee simultanement. Actualisez la page." }, { status: 409 });
 
       if (!alreadySent) {
         const customerName = [
@@ -595,7 +621,9 @@ export async function PATCH(
           .join(" ")
           .trim();
         const trackingUrl = getTrackingUrl(carrier, trackingNo);
+        try {
         await sendTransactionalEmail({
+          idempotencyKey: `fastcash-shipped-${id}`,
           to: existing.customer.email,
           subject: `Votre commande ${existing.orderNumber} a été expédiée`,
           html: customerOrderShippedEmail({
@@ -610,6 +638,10 @@ export async function PATCH(
           where: { orderId: id },
           data: { shippedEmailSentAt: new Date() },
         });
+        } catch (error) {
+          console.error("[order notification]", error);
+          return NextResponse.json({ error: "Statut enregistre, notification non confirmee. Verifiez Resend avant de reessayer." }, { status: 502 });
+        }
       }
 
       return NextResponse.json({
@@ -617,7 +649,7 @@ export async function PATCH(
         alreadySent,
         message: alreadySent
           ? "La commande était déjà expédiée et le client avait déjà été informé."
-          : "Commande expédiée et email de suivi envoyé au client.",
+          : "Commande expédiée et email d'expédition envoyé au client.",
       });
     }
 
@@ -646,6 +678,10 @@ export async function PATCH(
         );
       }
 
+      if (!canTransitionOrder(existing.status, "READY_FOR_PICKUP")) {
+        return NextResponse.json({ error: "Transition de retrait non autorisee." }, { status: 409 });
+      }
+
       const alreadySent = Boolean(existing.shipment?.readyEmailSentAt);
 
       if (!alreadySent && !process.env.RESEND_API_KEY) {
@@ -658,13 +694,15 @@ export async function PATCH(
         );
       }
 
+      if (alreadySent) return NextResponse.json({ success: true, alreadySent: true, message: "Client deja informe. Utilisez Enregistrer pour modifier le suivi." });
+      if (existing.shipment?.readyAt && Date.now() - existing.shipment.readyAt.getTime() >= 23 * 3600000) {
+        return NextResponse.json({ error: "Envoi ancien ou incertain : verifier Resend avant toute nouvelle notification." }, { status: 409 });
+      }
       const readyAt = existing.shipment?.readyAt ?? new Date();
 
-      await prisma.$transaction(async (tx) => {
-        await tx.order.update({
-          where: { id },
-          data: { status: "READY_FOR_PICKUP" },
-        });
+      const changed = await prisma.$transaction(async (tx) => {
+        const claim = await tx.order.updateMany({ where: { id, status: existing.status, updatedAt: existing.updatedAt }, data: { status: "READY_FOR_PICKUP", updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)) } });
+        if (!claim.count) return false;
 
         await tx.shipment.upsert({
           where: { orderId: id },
@@ -679,7 +717,9 @@ export async function PATCH(
             readyAt,
           },
         });
+        return true;
       });
+      if (!changed) return NextResponse.json({ error: "Commande modifiee simultanement. Actualisez la page." }, { status: 409 });
 
       if (!alreadySent) {
         const customerName = [
@@ -694,7 +734,9 @@ export async function PATCH(
           reference: existing.orderNumber,
         });
 
+        try {
         await sendTransactionalEmail({
+          idempotencyKey: `fastcash-ready-${id}`,
           to: existing.customer.email,
           subject: `Votre commande ${existing.orderNumber} est prête`,
           html,
@@ -704,6 +746,10 @@ export async function PATCH(
           where: { orderId: id },
           data: { readyEmailSentAt: new Date() },
         });
+        } catch (error) {
+          console.error("[order notification]", error);
+          return NextResponse.json({ error: "Statut enregistre, notification non confirmee. Verifiez Resend avant de reessayer." }, { status: 502 });
+        }
       }
 
       return NextResponse.json({
@@ -717,7 +763,7 @@ export async function PATCH(
 
     const status = String(body.status ?? "");
     let shipmentStatus = String(body.shipmentStatus ?? status);
-    const trackingNo = body.trackingNo ? String(body.trackingNo).trim() : null;
+    const trackingNo = String(body.trackingNo ?? "").trim() || null;
     const carrier = body.carrier ? String(body.carrier).trim() : null;
 
     if (
@@ -770,20 +816,22 @@ export async function PATCH(
         { status: 400 },
       );
     }
-    if (status === "SHIPPED" && (pickup || !carrier || !trackingNo)) {
+    if (status === "SHIPPED" && (pickup || !carrier)) {
       return NextResponse.json(
         {
-          error: "Une expédition exige un transporteur et un numéro de suivi.",
+          error: "Une expédition exige un transporteur valide.",
         },
         { status: 400 },
       );
     }
 
     const order = await prisma.$transaction(async (tx) => {
-      const updatedOrder = await tx.order.update({
-        where: { id },
-        data: { status: status as never },
+      const claim = await tx.order.updateMany({
+        where: { id, status: existing.status, updatedAt: existing.updatedAt },
+        data: { status: status as never, updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)) },
       });
+      if (!claim.count) return null;
+      const updatedOrder = await tx.order.findUniqueOrThrow({ where: { id } });
 
       await tx.shipment.upsert({
         where: { orderId: id },
@@ -795,6 +843,7 @@ export async function PATCH(
       return updatedOrder;
     });
 
+    if (!order) return NextResponse.json({ error: "Commande modifiee simultanement. Actualisez la page." }, { status: 409 });
     let emailWarning: string | undefined;
 
     // Review scheduling must never roll back an order update.
@@ -837,6 +886,7 @@ export async function PATCH(
         };
         await sendTransactionalEmail({
           to: existing.customer.email,
+          idempotencyKey: `fastcash-status-${id}-${status}`,
           subject: labels[status],
           html: customerOrderStatusEmail({
             name: customerName || null,
