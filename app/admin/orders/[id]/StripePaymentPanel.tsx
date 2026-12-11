@@ -132,6 +132,46 @@ export function StripePaymentPanel({
     }
   }
 
+  const displayStatus = paymentStatus.toLowerCase();
+
+  const paymentLabels: Record<string, string> = {
+    paid: "Payé",
+    succeeded: "Payé",
+    pending: "En attente",
+    processing: "En cours",
+    unpaid: "Non payé",
+    failed: "Paiement échoué",
+    expired: "Paiement expiré",
+    canceled: "Paiement annulé",
+    cancelled: "Paiement annulé",
+    refunded: "Remboursé",
+    partially_refunded: "Partiellement remboursé",
+    disputed: "Paiement en litige",
+    requires_payment_method: "Paiement non finalisé",
+    requires_action: "Action requise",
+    requires_capture: "En attente d'encaissement",
+    requires_confirmation: "En attente de confirmation",
+  };
+
+  const paymentInDispute =
+    Boolean(disputeStatus) ||
+    displayStatus === "disputed" ||
+    displayStatus.startsWith("dispute_");
+
+  const paymentConfirmed =
+    ["paid", "succeeded", "refunded", "partially_refunded"].includes(displayStatus);
+
+  const paymentLabel = paymentInDispute
+    ? "Paiement en litige"
+    : paymentLabels[displayStatus] || "Statut à vérifier";
+
+  const paymentTone = paymentInDispute ||
+    ["failed", "expired", "canceled", "cancelled"].includes(displayStatus)
+      ? styles.stripeUxStatusDanger
+      : ["paid", "succeeded"].includes(displayStatus)
+        ? styles.stripeUxStatusSuccess
+        : styles.stripeUxStatusNeutral;
+
   const canRefund = Boolean(paymentIntentId) && remaining > 0.005 && !paymentStatus.startsWith("dispute_") && paymentStatus !== "disputed";
   const isFullyRefunded = paymentStatus === "refunded" || refundedAmount >= amount - 0.005;
 
@@ -140,31 +180,45 @@ export function StripePaymentPanel({
       <div className={styles.stripePanelHead}>
         <div>
           <span className={styles.stripeKicker}>Stripe {stripeMode ? `· ${stripeMode === "live" ? "Production" : "Test"}` : ""}</span>
-          <strong>Transaction et remboursements</strong>
-          <p>Le webhook reste la source de vérité. L'actualisation interroge directement Stripe.</p>
+          <div className={styles.stripeUxHeading}>
+            <strong>Situation du paiement</strong>
+            <span className={`${styles.stripeUxStatus} ${paymentTone}`}>
+              {paymentLabel}
+            </span>
+          </div>
+          <p className={styles.stripeUxDescription}>
+            Consultez le paiement et gérez les remboursements de cette commande.
+          </p>
         </div>
         <button type="button" className={styles.buttonSecondary} onClick={refreshStatus} disabled={isRefreshing || !paymentIntentId}>
           {isRefreshing ? "Actualisation..." : "Actualiser le statut"}
         </button>
       </div>
 
-      <div className={styles.stripeFacts}>
-        <div><span>Payment Intent</span><strong title={paymentIntentId || undefined}>{paymentIntentId || "—"}</strong></div>
-        <div><span>Session Checkout</span><strong title={checkoutSessionId || undefined}>{checkoutSessionId || "—"}</strong></div>
-        <div><span>Charge</span><strong title={chargeId || undefined}>{chargeId || "—"}</strong></div>
-        <div><span>Dernier événement</span><strong>{latestEventType || "—"}</strong></div>
-        <div><span>État local</span><strong>{paymentStatus}</strong></div>
-        <div><span>Dernière synchro</span><strong>{latestEventCreatedAt ? new Date(latestEventCreatedAt).toLocaleString("fr-CH") : "—"}</strong></div>
+      <div className={styles.stripeUxSummary}>
+        <div className={styles.stripeUxMetric}>
+          <span>{paymentConfirmed ? "Montant encaissé" : "Montant du paiement"}</span>
+          <strong>{formatMoney(amount, currency)}</strong>
+        </div>
+
+        <div className={styles.stripeUxMetric}>
+          <span>Montant remboursé</span>
+          <strong>{formatMoney(refundedAmount, currency)}</strong>
+        </div>
+
+        <div className={`${styles.stripeUxMetric} ${styles.stripeUxMetricGold}`}>
+          <span>Reste remboursable</span>
+          <strong>{formatMoney(remaining, currency)}</strong>
+        </div>
       </div>
 
       {failureMessage ? <p className={styles.stripeAlert}>Échec Stripe : {failureMessage}</p> : null}
       {disputeStatus ? <p className={styles.stripeAlert}>Litige Stripe : {disputeStatus}. Aucun remboursement manuel n'est proposé ici pendant le litige.</p> : null}
 
-      <div className={styles.stripeRefundBox}>
-        <div>
-          <span>Remboursé</span>
-          <strong>{formatMoney(refundedAmount, currency)}</strong>
-          <small>Reste remboursable : {formatMoney(remaining, currency)}</small>
+      <div className={styles.stripeUxRefund}>
+        <div className={styles.stripeUxRefundIntro}>
+          <strong>Effectuer un remboursement</strong>
+          <p>Un remboursement total ou partiel peut être effectué. Une confirmation vous sera demandée.</p>
         </div>
         <label>
           <span>Montant à rembourser</span>
@@ -209,6 +263,20 @@ export function StripePaymentPanel({
       ) : null}
 
       {message ? <p className={styles.formMessage}>{message}</p> : null}
+
+      <details className={styles.stripeUxDetails}>
+        <summary>Informations techniques Stripe</summary>
+        <p>Informations réservées au diagnostic et au support technique.</p>
+      <div className={styles.stripeFacts}>
+        <div><span>Payment Intent</span><strong title={paymentIntentId || undefined}>{paymentIntentId || "—"}</strong></div>
+        <div><span>Session Checkout</span><strong title={checkoutSessionId || undefined}>{checkoutSessionId || "—"}</strong></div>
+        <div><span>Charge</span><strong title={chargeId || undefined}>{chargeId || "—"}</strong></div>
+        <div><span>Dernier événement</span><strong>{latestEventType || "—"}</strong></div>
+        <div><span>État local</span><strong>{paymentStatus}</strong></div>
+        <div><span>Dernière synchro</span><strong>{latestEventCreatedAt ? new Date(latestEventCreatedAt).toLocaleString("fr-CH") : "—"}</strong></div>
+      </div>
+      </details>
+
     </div>
   );
 }

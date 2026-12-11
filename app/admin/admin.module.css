@@ -4277,3 +4277,182 @@
         transform: none;
     }
 }
+
+/* FAST CASH - STRIPE UX V2.3 */
+
+.stripeUxHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.stripeUxHeading strong {
+  margin: 0;
+  color: #f5f2ea;
+  font-size: 18px;
+}
+
+.stripeUxStatus {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.stripeUxStatusSuccess {
+  color: #9ee8b6;
+  background: rgba(46, 160, 90, .14);
+  border-color: rgba(90, 200, 125, .32);
+}
+
+.stripeUxStatusNeutral {
+  color: #e8cf87;
+  background: rgba(200, 160, 77, .12);
+  border-color: rgba(200, 160, 77, .30);
+}
+
+.stripeUxStatusDanger {
+  color: #ffb0b0;
+  background: rgba(180, 45, 45, .16);
+  border-color: rgba(220, 80, 80, .35);
+}
+
+.stripePanelHead .stripeUxDescription {
+  color: #b7b2a7;
+  font-size: 13px;
+}
+
+.stripeUxSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stripeUxMetric {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid rgba(200, 160, 77, .18);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #24231f, #191917);
+}
+
+.stripeUxMetric > span {
+  display: block;
+  margin-bottom: 12px;
+  color: #c4beb0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.stripeUxMetric > strong {
+  display: block;
+  color: #f7f5ef;
+  font-size: clamp(20px, 2.2vw, 29px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.stripeUxMetricGold {
+  border-color: rgba(200, 160, 77, .42);
+}
+
+.stripeUxMetricGold > strong {
+  color: #e8cb78;
+}
+
+.stripeUxRefund {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid rgba(200, 160, 77, .20);
+  border-radius: 16px;
+  background: #1d1c19;
+}
+
+.stripeUxRefundIntro {
+  grid-column: 1 / -1;
+}
+
+.stripeUxRefundIntro > strong {
+  color: #f5f2ea;
+  font-size: 16px;
+}
+
+.stripeUxRefundIntro > p {
+  margin: 7px 0 0;
+  color: #b7b2a7;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.stripeUxRefund > label {
+  min-width: 0;
+}
+
+.stripeUxRefund > label > span {
+  display: block;
+  margin-bottom: 8px;
+  color: #d6cdb9;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.stripeUxDetails {
+  padding: 14px 16px;
+  border: 1px solid rgba(200, 160, 77, .16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .025);
+}
+
+.stripeUxDetails > summary {
+  cursor: pointer;
+  color: #c9b986;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.stripeUxDetails > summary:focus-visible {
+  outline: 2px solid #d5b568;
+  outline-offset: 5px;
+}
+
+.stripeUxDetails > p {
+  margin: 14px 0;
+  color: #b7b2a7;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .stripeUxSummary {
+    grid-template-columns: 1fr;
+  }
+
+  .stripeUxMetric {
+    padding: 16px;
+  }
+
+  .stripeUxRefund {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stripeUxRefund > button {
+    width: 100%;
+  }
+
+  .stripeUxDetails .stripeFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* END FAST CASH - STRIPE UX V2.3 */

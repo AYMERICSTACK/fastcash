@@ -175,7 +175,7 @@ export default async function Page({
           <div className={styles.sectionHead}>
             <div>
               <p className={styles.kicker}>Paiement Stripe</p>
-              <h2 className={styles.sectionTitle}>Pilotage de la transaction</h2>
+              <h2 className={styles.sectionTitle}>Paiement et remboursements</h2>
             </div>
             <span className={styles.badge}>{stripeStatus.mode === "live" ? "Production" : "Mode test"}</span>
           </div>
