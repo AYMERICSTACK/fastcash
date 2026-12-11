@@ -600,6 +600,48 @@ async function main() {
     assert.equal(f.invitation().status, "SKIPPED");
   });
 
+  await test("Notice mode disabled by default", async f => {
+    f.order.reviewCheckoutConsentVersion = 2;
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    await f.schedule(); assert.equal(f.invitations.size, 0);
+  });
+
+  await test("Notice mode schedules and sends", async f => {
+    f.order.reviewCheckoutConsentVersion = 2;
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.env.REVIEW_OPT_OUT_MODE_LIVE = "true"; await f.makeDue(); assert.equal(f.invitation().consentSource, "CHECKOUT_NOTICE"); assert.equal(f.invitation().consentAdminId, null); await f.engine.processReviewInvitations(); assert.equal(f.requests.length, 1);
+  });
+
+  await test("Notice refusal blocks scheduling", async f => {
+    f.order.reviewCheckoutConsentVersion = 2;
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.env.REVIEW_OPT_OUT_MODE_LIVE = "true"; f.order.reviewCheckoutConsentAt = null; await f.schedule(); assert.equal(f.invitations.size, 0);
+  });
+
+  await test("Notice mode pause blocks sending", async f => {
+    f.order.reviewCheckoutConsentVersion = 2;
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.env.REVIEW_OPT_OUT_MODE_LIVE = "true"; await f.makeDue(); f.env.REVIEW_OPT_OUT_MODE_LIVE = "false"; await f.engine.processReviewInvitations(); assert.equal(f.requests.length, 0); assert.equal(f.invitation().status, "PENDING");
+  });
+
+  await test("Notice refusal after scheduling blocks sending", async f => {
+    f.order.reviewCheckoutConsentVersion = 2;
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.env.REVIEW_OPT_OUT_MODE_LIVE = "true"; await f.makeDue(); f.order.reviewCheckoutConsentAt = null; await f.engine.processReviewInvitations(); assert.equal(f.requests.length, 0);
+  });
+
+  await test("Notice opt-out blocks sending", async f => {
+    f.order.reviewCheckoutConsentVersion = 2;
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.env.REVIEW_OPT_OUT_MODE_LIVE = "true"; await f.makeDue(); f.optOuts.add(f.order.customerId); await f.engine.processReviewInvitations(); assert.equal(f.requests.length, 0);
+  });
+
+  await test("Notice placeholder blocked", async f => {
+    f.order.reviewCheckoutConsentVersion = 2;
+    f.order.reviewCheckoutConsentAt = new Date(NOW - HOUR);
+    f.env.REVIEW_OPT_OUT_MODE_LIVE = "true"; f.order.customer.email = "fake@stripe.fastcash.local"; await f.schedule(); assert.equal(f.invitations.size, 0);
+  });
+
   console.log("\n=== TEST SUMMARY ===");
   console.log("PASSED: " + passed);
   console.log("FAILED: " + failed);

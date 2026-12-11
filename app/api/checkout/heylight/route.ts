@@ -89,8 +89,8 @@ export async function POST(req: Request) {
 
     const order = await prisma.order.create({ data: {
       orderNumber: reference, customerId: dbCustomer.id, total, currency: "CHF", status: "PENDING",
-      reviewCheckoutConsentAt: body.reviewConsent === true ? new Date() : null,
-      reviewCheckoutConsentVersion: typeof body.reviewConsent === "boolean" ? 1 : null,
+      reviewCheckoutConsentAt: (body.reviewNoticeVersion === 2 ? body.reviewDeclined === false : body.reviewConsent === true) ? new Date() : null,
+      reviewCheckoutConsentVersion: body.reviewNoticeVersion === 2 ? (typeof body.reviewDeclined === "boolean" ? 2 : null) : typeof body.reviewConsent === "boolean" ? 1 : null,
       items: { create: lines.map((line) => ({ productId: line.databaseId, name: line.product.name, quantity: line.qty, price: line.product.price })) },
       shipment: { create: { carrier: shippingMethod === "pickup" ? "Retrait boutique FAST CASH Genève" : settings.defaultCarrier, status: "PENDING" } },
       payment: { create: { provider: "HeyLight", status: "pending", amount: total, webhookToken } },

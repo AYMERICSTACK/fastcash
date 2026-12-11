@@ -268,7 +268,12 @@ export default async function TermsPage() {
         </p>
       </section>
 
-      <p className="legal-updated">Dernière mise à jour : 29 août 2026</p>
+      <section>
+        <h2>16. Avis clients</h2>
+        <p>Après réception de sa commande, le client peut recevoir une invitation par email à partager son expérience sur Google. La publication d’un avis est facultative et libre. Le client peut refuser cette invitation dans le panier, sans incidence sur son achat, ou se désinscrire gratuitement via le lien figurant dans chaque invitation.</p>
+      </section>
+
+      <p className="legal-updated">Dernière mise à jour : 11 décembre 2026</p>
     </LegalPage>
   );
 }

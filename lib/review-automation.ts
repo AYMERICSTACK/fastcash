@@ -12,6 +12,9 @@ export const validReviewUrl = (value: string) => {
   } catch { return false; }
 };
 
+// Version 2 records notice and no objection, NOT affirmative consent.
+const optOutModeLive = () => process.env.REVIEW_OPT_OUT_MODE_LIVE === "true";
+
 export async function scheduleReview(tx: Prisma.TransactionClient, orderId: string, customerId: string, consentAdminId: string) {
   if (!reviewModuleReady() || process.env.REVIEW_AUTOMATION_LIVE !== "true") return;
 
@@ -26,7 +29,7 @@ export async function scheduleReview(tx: Prisma.TransactionClient, orderId: stri
     !order ||
     order.status !== "DELIVERED" ||
     order.customerId !== customerId ||
-    !order.customer.email ||
+    !order.customer.email || order.customer.email.endsWith(".local") ||
     /refund|cancel/i.test(order.payment?.status || "") ||
     (order.payment?.refundedAmount ?? 0) > 0
   ) return;
@@ -35,15 +38,17 @@ export async function scheduleReview(tx: Prisma.TransactionClient, orderId: stri
   if (
     order.reviewCheckoutConsentVersion != null &&
     (
-      order.reviewCheckoutConsentVersion !== 1 ||
+      ![1, 2].includes(order.reviewCheckoutConsentVersion) ||
       !order.reviewCheckoutConsentAt
     )
   ) return;
 
   if (
     order.reviewCheckoutConsentAt &&
-    order.reviewCheckoutConsentVersion !== 1
+    ![1, 2].includes(order.reviewCheckoutConsentVersion ?? 0)
   ) return;
+
+  if (order.reviewCheckoutConsentVersion === 2 && !optOutModeLive()) return;
 
   const settings = await tx.reviewAutomationSetting.findUnique({ where: { id: "default" } });
   if (!settings?.enabled || !validReviewUrl(settings.reviewUrl)) return;
@@ -56,12 +61,12 @@ export async function scheduleReview(tx: Prisma.TransactionClient, orderId: stri
       token: randomBytes(32).toString("hex"),
       dueAt: new Date(Date.now() + settings.delayHours * 3600000),
       consentAt: order.reviewCheckoutConsentAt || new Date(),
-      consentAdminId,
-      consentSource: order.reviewCheckoutConsentAt &&
+      consentAdminId: order.reviewCheckoutConsentVersion === 2 ? null : consentAdminId,
+      consentSource: order.reviewCheckoutConsentVersion === 2 ? "CHECKOUT_NOTICE" : order.reviewCheckoutConsentAt &&
         order.reviewCheckoutConsentVersion === 1
           ? "CHECKOUT"
           : "ADMIN_CONFIRMED",
-      consentVersion: 1,
+      consentVersion: order.reviewCheckoutConsentVersion === 2 ? 2 : 1,
     },
   });
 }
@@ -90,6 +95,7 @@ export async function processReviewInvitations() {
   const due = await prisma.reviewInvitation.findMany({ where: { status: "PENDING", dueAt: { lte: new Date() } }, orderBy: { dueAt: "asc" }, take: 3 });
   let processed = 0;
   for (const invitation of due) {
+    if (invitation.consentSource === "CHECKOUT_NOTICE" && !optOutModeLive()) continue;
     const claim = await prisma.reviewInvitation.updateMany({ where: { orderId: invitation.orderId, status: "PENDING" }, data: { status: "SENDING", claimedAt: new Date() } });
     if (!claim.count) continue;
     try {
@@ -102,47 +108,26 @@ export async function processReviewInvitations() {
         await prisma.reviewInvitation.update({ where: { orderId: invitation.orderId }, data: { status: "PENDING", claimedAt: null } });
         break;
       }
-      if (!order || order.status !== "DELIVERED" || order.customerId !== invitation.customerId || optOut || !order.customer.email || /refund|cancel/i.test(order.payment?.status || "") || (order.payment?.refundedAmount ?? 0) > 0) {
+      if (!order || order.status !== "DELIVERED" || order.customerId !== invitation.customerId || optOut || !order.customer.email || order.customer.email.endsWith(".local") || /refund|cancel/i.test(order.payment?.status || "") || (order.payment?.refundedAmount ?? 0) > 0) {
         await prisma.reviewInvitation.update({ where: { orderId: invitation.orderId }, data: { status: "SKIPPED" } });
         continue;
       }
-      // Never send an invitation without recorded consent.
-      if (
-        !invitation.consentAt ||
-        !invitation.consentAdminId?.trim() ||
-        !(["ADMIN_CONFIRMED", "CHECKOUT"].includes(invitation.consentSource || "")) ||
-        invitation.consentVersion !== 1
-      ) {
-        await prisma.reviewInvitation.update({
-          where: { orderId: invitation.orderId },
-          data: { status: "SKIPPED" },
-        });
-        continue;
-      }
-
-      // Recheck the recorded checkout preference before sending.
-      if (
-        (
-          order.reviewCheckoutConsentVersion != null &&
-          (
-            order.reviewCheckoutConsentVersion !== 1 ||
-            !order.reviewCheckoutConsentAt ||
-            invitation.consentSource !== "CHECKOUT"
-          )
-        ) ||
-        (
-          invitation.consentSource === "CHECKOUT" &&
-          (
-            order.reviewCheckoutConsentVersion !== 1 ||
-            !order.reviewCheckoutConsentAt ||
-            order.reviewCheckoutConsentAt.getTime() !== invitation.consentAt?.getTime()
-          )
-        )
-      ) {
-        await prisma.reviewInvitation.update({
-          where: { orderId: invitation.orderId },
-          data: { status: "SKIPPED" },
-        });
+      // Validate notice-based invitations independently of affirmative consent.
+      const notice = invitation.consentSource === "CHECKOUT_NOTICE";
+      const valid = notice
+        ? optOutModeLive() && invitation.consentVersion === 2 &&
+          order.reviewCheckoutConsentVersion === 2 &&
+          !!order.reviewCheckoutConsentAt && !!invitation.consentAt &&
+          order.reviewCheckoutConsentAt.getTime() === invitation.consentAt.getTime()
+        : !!invitation.consentAt && !!invitation.consentAdminId?.trim() &&
+          invitation.consentVersion === 1 && (
+            (invitation.consentSource === "ADMIN_CONFIRMED" &&
+              order.reviewCheckoutConsentVersion == null && !order.reviewCheckoutConsentAt) ||
+            (invitation.consentSource === "CHECKOUT" && order.reviewCheckoutConsentVersion === 1 &&
+              !!order.reviewCheckoutConsentAt && order.reviewCheckoutConsentAt.getTime() === invitation.consentAt.getTime())
+          );
+      if (!valid) {
+        await prisma.reviewInvitation.update({ where: { orderId: invitation.orderId }, data: { status: "SKIPPED" } });
         continue;
       }
 

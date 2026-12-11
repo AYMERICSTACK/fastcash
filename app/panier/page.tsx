@@ -17,7 +17,7 @@ function CartPageContent() {
   const { dict, locale } = useI18n();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
-  const [reviewConsent, setReviewConsent] = useState(false);
+  const [reviewDeclined, setReviewDeclined] = useState(false);
   const [error, setError] = useState("");
   const [paymentCardEnabled, setPaymentCardEnabled] = useState(true);
   const [heylightEnabled, setHeylightEnabled] = useState(false);
@@ -191,7 +191,8 @@ function CartPageContent() {
           shippingMethod,
           couponCode: couponDiscount > 0 ? couponCode : "",
           checkoutAttemptId: attemptId,
-          reviewConsent,
+          reviewNoticeVersion: 2,
+          reviewDeclined,
           customer: paymentMethod === "heylight" ? heylightCustomer : undefined,
         }),
       });
@@ -503,23 +504,13 @@ function CartPageContent() {
                 </div>
               ) : null}
 
-              <label style={{ display: "flex", alignItems: "flex-start", gap: 10, margin: "16px 0", fontSize: 13, lineHeight: 1.5 }}>
-                <input
-                  type="checkbox"
-                  checked={reviewConsent}
-                  disabled={loading || Boolean(stripeClientSecret)}
-                  onChange={(event) => {
-                    setReviewConsent(event.target.checked);
-                    setCheckoutAttemptId("");
-                  }}
-                  style={{ marginTop: 4, accentColor: "#c5a059" }}
-                />
-                <span>
-                  {locale === "en"
-                    ? "I agree to receive one email inviting me to leave an honest Google review after receiving my order (optional)."
-                    : "J'accepte de recevoir un email m'invitant a donner mon avis sur Google après réception de ma commande (facultatif)."}
-                </span>
-              </label>
+              <div style={{ margin: "16px 0", fontSize: 13, lineHeight: 1.5 }}>
+                <p>{locale === "en" ? "After delivery, we may email you once to invite you to leave an honest Google review. You can refuse without affecting your purchase." : "Après réception de votre commande, nous pourrons vous inviter par email à donner votre avis sur Google. Vous pouvez refuser sans incidence sur votre achat."}</p>
+                <button type="button" disabled={loading || Boolean(stripeClientSecret)} aria-pressed={reviewDeclined} style={{ textDecoration: "underline", background: "transparent", color: "inherit", border: 0, padding: 0, cursor: "pointer" }} onClick={() => { setReviewDeclined(!reviewDeclined); setCheckoutAttemptId(""); }}>
+                  {reviewDeclined ? (locale === "en" ? "Invitation declined — undo" : "Invitation refusée — annuler le refus") : (locale === "en" ? "Do not send me this invitation" : "Ne pas recevoir cette invitation")}
+                </button>
+                <p><Link href="/conditions-generales">{locale === "en" ? "Terms" : "CGV"}</Link>{" · "}<Link href="/politique-confidentialite">{locale === "en" ? "Privacy" : "Confidentialité"}</Link></p>
+              </div>
 
               <button
                 className="btn btn-gold premium-checkout-btn"

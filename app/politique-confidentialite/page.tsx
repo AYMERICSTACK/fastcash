@@ -258,7 +258,12 @@ export default async function PrivacyPage() {
         </p>
       </section>
 
-      <p className="legal-updated">Dernière mise à jour : 21 septembre 2026</p>
+      <section>
+        <h2>Invitations à donner un avis</h2>
+        <p>FAST CASH Genève peut utiliser l’adresse email, le statut de la commande et la préférence enregistrée lors de l’achat pour adresser une invitation à donner un avis sur Google après réception. Les informations de programmation, d’envoi et d’opposition sont conservées pour gérer ces invitations et éviter les doublons. Le prestataire d’envoi traite les données nécessaires à l’acheminement du message. Le client peut refuser dans le panier ou se désinscrire gratuitement dans chaque invitation. La publication sur Google est facultative et relève des conditions de Google.</p>
+      </section>
+
+      <p className="legal-updated">Dernière mise à jour : 11 décembre 2026</p>
     </LegalPage>
   );
 }
