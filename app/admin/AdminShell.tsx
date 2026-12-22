@@ -47,7 +47,7 @@ export default async function AdminShell({ children }: { children: React.ReactNo
 
   return (
     <AdminProviders>
-      <main className={styles.shell}>
+      <main className={`${styles.shell} ${styles.adminSelectTheme}`}>
         <aside className={styles.sidebar}>
           <Link href="/pilotage" className={styles.brand}>
             <strong>FAST CASH</strong>

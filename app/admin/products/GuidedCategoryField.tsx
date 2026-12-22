@@ -10,18 +10,26 @@ type CategoryOption = {
   parentId: string | null;
 };
 
-function rootIdFor(categoryId: string, byId: Map<string, CategoryOption>) {
-  let current = byId.get(categoryId);
+function pathFor(
+  categoryId: string,
+  byId: Map<string, CategoryOption>
+): string[] {
+  const path: string[] = [];
   const visited = new Set<string>();
+  let current = byId.get(categoryId);
 
-  while (current?.parentId && !visited.has(current.id)) {
+  while (current) {
+    if (visited.has(current.id)) return [];
+
     visited.add(current.id);
-    const parent = byId.get(current.parentId);
-    if (!parent) break;
-    current = parent;
+    path.unshift(current.id);
+
+    if (!current.parentId) return path;
+
+    current = byId.get(current.parentId);
   }
 
-  return current?.id ?? "";
+  return [];
 }
 
 export default function GuidedCategoryField({
@@ -31,91 +39,149 @@ export default function GuidedCategoryField({
   categories: CategoryOption[];
   defaultCategoryId?: string | null;
 }) {
-  const byId = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
-  const roots = useMemo(
-    () => categories.filter((category) => !category.parentId).sort((a, b) => a.name.localeCompare(b.name, "fr")),
-    [categories],
+  const byId = useMemo(
+    () => new Map(categories.map((category) => [
+      category.id,
+      category,
+    ])),
+    [categories]
   );
 
-  const initialCategoryId = defaultCategoryId || "";
-  const initialRootId = initialCategoryId ? rootIdFor(initialCategoryId, byId) : "";
-  const [universeId, setUniverseId] = useState(initialRootId);
-  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  const byParent = useMemo(() => {
+    const map = new Map<string | null, CategoryOption[]>();
 
-  const children = useMemo(
-    () => categories.filter((category) => category.parentId === universeId).sort((a, b) => a.name.localeCompare(b.name, "fr")),
-    [categories, universeId],
-  );
-
-  const selectedUniverse = byId.get(universeId);
-  const needsSubcategory = children.length > 0;
-
-  function handleUniverseChange(nextUniverseId: string) {
-    setUniverseId(nextUniverseId);
-    if (!nextUniverseId) {
-      setCategoryId("");
-      return;
+    for (const category of categories) {
+      const siblings = map.get(category.parentId) || [];
+      siblings.push(category);
+      map.set(category.parentId, siblings);
     }
 
-    const nextChildren = categories.filter((category) => category.parentId === nextUniverseId);
-    setCategoryId(nextChildren.length ? "" : nextUniverseId);
+    for (const siblings of map.values()) {
+      siblings.sort((a, b) =>
+        a.name.localeCompare(b.name, "fr")
+      );
+    }
+
+    return map;
+  }, [categories]);
+
+  const [path, setPath] = useState<string[]>(() =>
+    pathFor(defaultCategoryId || "", byId)
+  );
+
+  const categoryId = path[path.length - 1] || "";
+
+  const levels: CategoryOption[][] = [
+    byParent.get(null) || [],
+  ];
+
+  for (let index = 0; index < path.length; index++) {
+    const children = (byParent.get(path[index]) || [])
+      .filter((category) =>
+        !path.slice(0, index + 1).includes(category.id)
+      );
+
+    if (!children.length) break;
+
+    levels.push(children);
   }
+
+  function handleChange(level: number, nextId: string) {
+    setPath((previous) => {
+      const next = previous.slice(0, level);
+
+      if (nextId) next.push(nextId);
+
+      return next;
+    });
+  }
+
+  const breadcrumb = path
+    .map((id) => byId.get(id)?.name)
+    .filter(Boolean)
+    .join(" \u203A ");
+
+  const hasMoreLevels = levels.length > path.length;
 
   return (
     <div className={styles.guidedCategoryBox}>
       <div className={styles.guidedCategoryIntro}>
-        <strong>Classement guidé</strong>
-        <span>Choisissez d’abord l’univers, puis la sous-catégorie. Le produit sera rangé au bon endroit automatiquement.</span>
+        <strong>Classement guid&eacute;</strong>
+        <span>
+          Choisissez l&apos;univers, puis affinez le classement
+          avec les sous-cat&eacute;gories disponibles.
+        </span>
       </div>
 
-      <input type="hidden" name="categoryId" value={categoryId} />
+      <input
+        type="hidden"
+        name="categoryId"
+        value={categoryId}
+      />
 
       <div className={styles.guidedCategoryGrid}>
-        <label>
-          <span>1. Univers</span>
-          <select value={universeId} onChange={(event) => handleUniverseChange(event.target.value)}>
-            <option value="">Choisir un univers…</option>
-            {roots.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {levels.map((options, index) => {
+          const parent = index > 0
+            ? byId.get(path[index - 1])
+            : undefined;
 
-        <label>
-          <span>2. Sous-catégorie</span>
-          <select
-            value={needsSubcategory ? (categoryId === universeId ? "" : categoryId) : categoryId}
-            onChange={(event) => setCategoryId(event.target.value)}
-            disabled={!universeId || !needsSubcategory}
-          >
-            {!universeId ? (
-              <option value="">Choisissez d’abord un univers</option>
-            ) : needsSubcategory ? (
-              <>
-                <option value="">Choisir dans {selectedUniverse?.name || "cet univers"}…</option>
-                {children.map((category) => (
-                  <option key={category.id} value={category.id}>
+          return (
+            <label key={index}>
+              <span>
+                {index + 1}.{" "}
+                {index === 0
+                  ? "Univers"
+                  : index === 1
+                    ? "Cat\u00e9gorie"
+                    : index === 2 ? "Sous-cat\u00e9gorie" : `Sous-cat\u00e9gorie (niveau ${index + 1})`}
+              </span>
+
+              <select
+                value={path[index] || ""}
+                onChange={(event) =>
+                  handleChange(index, event.target.value)
+                }
+              >
+                <option value="">
+                  {index === 0
+                    ? "Choisir un univers\u2026"
+                    : `Choisir dans ${parent?.name || "cette cat\u00e9gorie"}\u2026`}
+                </option>
+
+                {options.map((category) => (
+                  <option
+                    key={category.id}
+                    value={category.id}
+                  >
                     {category.name}
                   </option>
                 ))}
-              </>
-            ) : (
-              <option value={universeId}>{selectedUniverse?.name || "Catégorie sélectionnée"}</option>
-            )}
-          </select>
-        </label>
+              </select>
+            </label>
+          );
+        })}
       </div>
 
-      {universeId && needsSubcategory && !categoryId ? (
-        <p className={styles.guidedCategoryHint}>Il reste à choisir la sous-catégorie pour éviter de ranger le produit directement dans « {selectedUniverse?.name} ».</p>
-      ) : categoryId ? (
-        <p className={styles.guidedCategorySuccess}>
-          Classement : {selectedUniverse?.name}{categoryId !== universeId ? ` › ${byId.get(categoryId)?.name || ""}` : ""}
-        </p>
+      {categoryId ? (
+        <>
+          <p
+            className={styles.guidedCategorySuccess}
+            aria-live="polite"
+          >
+            Classement : {breadcrumb}
+          </p>
+
+          {hasMoreLevels && (
+            <p className={styles.guidedCategoryHint}>
+              Vous pouvez affiner ce classement ou conserver
+              la cat&eacute;gorie actuellement s&eacute;lectionn&eacute;e.
+            </p>
+          )}
+        </>
       ) : (
-        <p className={styles.guidedCategoryHint}>Aucune catégorie sélectionnée.</p>
+        <p className={styles.guidedCategoryHint}>
+          Aucune cat&eacute;gorie s&eacute;lectionn&eacute;e.
+        </p>
       )}
     </div>
   );

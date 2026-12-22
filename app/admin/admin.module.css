@@ -4456,3 +4456,60 @@
 }
 
 /* END FAST CASH - STRIPE UX V2.3 */
+
+/* V2.1 - Guided category contrast */
+.guidedCategoryBox {
+  color-scheme: dark;
+}
+
+.guidedCategoryGrid select {
+  color-scheme: dark;
+  background-color: #191815;
+  color: #f7f1e4;
+  border-color: rgba(212, 175, 55, 0.25);
+}
+
+.guidedCategoryGrid select option {
+  background-color: #191815;
+  color: #f7f1e4;
+}
+
+.guidedCategoryGrid select option:checked {
+  background-color: #493c20;
+  color: #fff3ce;
+}
+
+.guidedCategoryGrid select:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+  border-color: #d4af37;
+}
+
+.guidedCategoryGrid label > span {
+  color: #e8d9ad;
+}
+
+/* V2.2 - Admin select contrast */
+.adminSelectTheme select {
+  color-scheme: dark;
+}
+
+.adminSelectTheme select option,
+.adminSelectTheme select optgroup {
+  background-color: #191815;
+  color: #f7f1e4;
+}
+
+.adminSelectTheme select option:checked {
+  background-color: #493c20;
+  color: #fff3ce;
+}
+
+.adminSelectTheme select option:disabled {
+  color: #99958a;
+}
+
+.adminSelectTheme select:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+}
