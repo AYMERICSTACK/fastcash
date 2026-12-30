@@ -64,7 +64,7 @@ function login(failed = false): Response {
 ${failed ? '<p class="error" role="alert">Mot de passe incorrect.</p>' : ''}
 <form method="post" action="/demo-accueil"><label for="password">Mot de passe</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required><button type="submit">Acc&eacute;der &agrave; la d&eacute;monstration</button></form>
 <p class="note">D&eacute;monstration uniquement. Aucun achat ni changement du site public.</p></main></body></html>`;
-  return response(html, failed ? 401 : 200, "text/html; charset=utf-8", { "Content-Security-Policy": LOGIN_CSP });
+  return response(html, failed ? 401 : 200, "text/html; charset=utf-8", { "Content-Security-Policy": LOGIN_CSP, "Referrer-Policy": "same-origin" });
 }
 
 type Context = { params: Promise<{ asset?: string[] }> };
